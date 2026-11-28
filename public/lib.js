@@ -70,3 +70,21 @@ export function inPantry(ingredientName, items = store.items) {
     return ing.some((x) => w.includes(x));
   });
 }
+
+// ---------- Pantry search ----------
+
+/** Lowercase and strip accents, so "creme" finds "Crème fraîche". */
+export function fold(s) {
+  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+/**
+ * True if every word of the query appears in the item's name or where it lives,
+ * in any order: "tom tin" finds "Tinned tomatoes", "fridge milk" finds milk in the fridge.
+ */
+export function matchesSearch(item, query, categoryLabel = '') {
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const haystack = `${fold(item.name)} ${fold(item.category)} ${fold(categoryLabel)}`;
+  return terms.every((t) => haystack.includes(t));
+}

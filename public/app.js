@@ -1,5 +1,5 @@
 import { createScanner } from './scanner.js';
-import { api, toast, el, store } from './lib.js';
+import { api, toast, el, store, matchesSearch } from './lib.js';
 import { initRecipes } from './recipes.js';
 import { initShopping } from './shopping.js';
 
@@ -17,7 +17,7 @@ const els = {
   list: $('list'),
   error: $('error'),
   search: $('search'),
-  chips: document.querySelectorAll('.chip'),
+  chips: document.querySelectorAll('#view-pantry .chip[data-filter]'),
   scanBtn: $('scan-btn'),
   addBtn: $('add-btn'),
   scanner: $('scanner'),
@@ -76,11 +76,11 @@ function showError(message) {
 // ---------- List ----------
 
 function render() {
-  const q = state.query.trim().toLowerCase();
+  const q = state.query.trim();
   const visible = state.items.filter((item) => {
     if (state.filter === 'have' && !item.inStock) return false;
     if (state.filter === 'need' && item.inStock) return false;
-    return !q || item.name.toLowerCase().includes(q);
+    return matchesSearch(item, q, CATEGORY_LABELS[item.category]);
   });
 
   els.list.replaceChildren();
@@ -93,8 +93,17 @@ function render() {
     return;
   }
   if (visible.length === 0) {
-    els.list.append(el('p', { className: 'muted center', textContent: 'Nothing matches.' }));
+    els.list.append(el('p', { className: 'muted center', textContent: q ? `Nothing matches “${q}”.` : 'Nothing matches.' }));
+    if (q) {
+      const add = el('button', { type: 'button', className: 'btn', textContent: `Add “${q}”` });
+      add.addEventListener('click', () => openItemDialog({ title: 'Add item', name: q }));
+      els.list.append(el('p', { className: 'center' }, [add]));
+    }
     return;
+  }
+  if (q) {
+    const n = visible.length;
+    els.list.append(el('p', { className: 'muted small', textContent: `${n} ${n === 1 ? 'item' : 'items'} found` }));
   }
 
   for (const [key, label] of Object.entries(CATEGORY_LABELS)) {
@@ -389,6 +398,17 @@ document.addEventListener('visibilitychange', () => {
 els.search.addEventListener('input', () => {
   state.query = els.search.value;
   render();
+});
+
+els.search.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    els.search.blur(); // hides the phone keyboard so the results are visible
+  } else if (e.key === 'Escape' && els.search.value) {
+    els.search.value = '';
+    state.query = '';
+    render();
+  }
 });
 
 els.chips.forEach((chip) => {
