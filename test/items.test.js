@@ -157,3 +157,9 @@ test('validation errors', async () => {
   assert.equal((await call('PATCH', '/api/items/99999', { inStock: true })).status, 404);
   assert.equal((await call('PATCH', '/api/items/1', {})).status, 400);
 });
+
+test('the retired "other" shelf is saved as pantry', async () => {
+  const r = await call('POST', '/api/items', { name: 'Paper towels', category: 'other' });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.item.category, 'pantry');
+});

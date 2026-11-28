@@ -8,7 +8,6 @@ const CATEGORY_LABELS = {
   fridge: 'Fridge',
   freezer: 'Freezer',
   spices: 'Spices & herbs',
-  other: 'Other',
 };
 // Shorter names for the shelf tabs, so all five fit across a phone screen.
 const SHELF_TAB_LABELS = { ...CATEGORY_LABELS, spices: 'Spices' };

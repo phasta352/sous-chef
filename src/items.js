@@ -1,6 +1,6 @@
 // Pantry item API: list, add, update, delete, and barcode lookup.
 
-export const CATEGORIES = ['pantry', 'fridge', 'freezer', 'spices', 'other'];
+export const CATEGORIES = ['pantry', 'fridge', 'freezer', 'spices'];
 
 // Swappable in tests.
 export const deps = {
@@ -35,7 +35,9 @@ function cleanName(raw) {
 }
 
 function cleanCategory(raw) {
-  const category = String(raw ?? 'pantry').toLowerCase();
+  let category = String(raw ?? 'pantry').toLowerCase();
+  // The "Other" shelf was removed; an older copy of the app may still send it.
+  if (category === 'other') category = 'pantry';
   if (!CATEGORIES.includes(category)) throw new HttpError(400, 'Unknown category');
   return category;
 }
@@ -97,7 +99,7 @@ function rowToItem(row) {
     id: row.id,
     barcode: row.barcode,
     name: row.name,
-    category: row.category,
+    category: CATEGORIES.includes(row.category) ? row.category : 'pantry',
     quantity: row.quantity,
     inStock: row.quantity > 0,
     updatedAt: row.updated_at,
