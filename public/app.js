@@ -10,6 +10,16 @@ const CATEGORY_LABELS = {
   spices: 'Spices & herbs',
   other: 'Other',
 };
+// Shorter names for the shelf tabs, so all five fit across a phone screen.
+const SHELF_TAB_LABELS = { ...CATEGORY_LABELS, spices: 'Spices' };
+const SHELF_KEY = 'sous-chef:shelf';
+
+function savedShelf() {
+  try {
+    const v = localStorage.getItem(SHELF_KEY);
+    return v && v in CATEGORY_LABELS ? v : 'pantry';
+  } catch { return 'pantry'; }
+}
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -17,6 +27,7 @@ const els = {
   list: $('list'),
   error: $('error'),
   search: $('search'),
+  shelves: $('shelves'),
   chips: document.querySelectorAll('#view-pantry .chip[data-filter]'),
   scanBtn: $('scan-btn'),
   addBtn: $('add-btn'),
@@ -54,6 +65,7 @@ const state = {
   get items() { return store.items; },
   set items(v) { store.setItems(v); },
   filter: 'all',
+  shelf: savedShelf(),
   query: '',
   editing: null, // { id?, barcode? }
   known: null,
@@ -75,15 +87,53 @@ function showError(message) {
 
 // ---------- List ----------
 
+function setShelf(key) {
+  state.shelf = key;
+  try { localStorage.setItem(SHELF_KEY, key); } catch { /* private mode */ }
+}
+
+function renderShelves(searching) {
+  els.shelves.replaceChildren();
+  els.shelves.classList.toggle('searching', searching);
+  for (const [key, label] of Object.entries(SHELF_TAB_LABELS)) {
+    const count = state.items.filter((i) => i.category === key).length;
+    const selected = !searching && key === state.shelf;
+    const tab = el('button', { type: 'button', className: 'shelf', id: `shelf-${key}` }, [
+      el('span', { textContent: label }),
+      el('span', { className: 'shelf-count', textContent: String(count) }),
+    ]);
+    tab.dataset.category = key;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(selected));
+    tab.setAttribute('aria-controls', 'list');
+    tab.addEventListener('click', () => {
+      setShelf(key);
+      if (state.query) {
+        // Tapping a shelf while searching clears the search and opens that shelf.
+        els.search.value = '';
+        state.query = '';
+      }
+      render();
+    });
+    els.shelves.append(tab);
+  }
+  els.shelves.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 function render() {
   const q = state.query.trim();
+  const searching = Boolean(q);
+  // Searching looks across every shelf; otherwise only the selected shelf is shown.
   const visible = state.items.filter((item) => {
+    if (!searching && item.category !== state.shelf) return false;
     if (state.filter === 'have' && !item.inStock) return false;
     if (state.filter === 'need' && item.inStock) return false;
     return matchesSearch(item, q, CATEGORY_LABELS[item.category]);
   });
 
   els.list.replaceChildren();
+  renderShelves(searching);
+  els.list.dataset.category = searching ? '' : state.shelf;
 
   if (state.items.length === 0) {
     els.list.append(el('div', { className: 'empty' }, [
@@ -93,7 +143,13 @@ function render() {
     return;
   }
   if (visible.length === 0) {
-    els.list.append(el('p', { className: 'muted center', textContent: q ? `Nothing matches “${q}”.` : 'Nothing matches.' }));
+    const shelfName = CATEGORY_LABELS[state.shelf].toLowerCase();
+    const emptyText = q
+      ? `Nothing matches “${q}”.`
+      : state.filter === 'all'
+        ? `Nothing in ${shelfName} yet.`
+        : `Nothing to show in ${shelfName} with this filter.`;
+    els.list.append(el('p', { className: 'muted center', textContent: emptyText }));
     if (q) {
       const add = el('button', { type: 'button', className: 'btn', textContent: `Add “${q}”` });
       add.addEventListener('click', () => openItemDialog({ title: 'Add item', name: q }));
@@ -129,7 +185,7 @@ function render() {
 
       ul.append(el('li', { className: `item ${item.inStock ? 'have' : 'need'}` }, [nameBtn, stepper]));
     }
-    const group = el('section', { className: 'group' }, [el('h2', { textContent: label }), ul]);
+    const group = el('section', { className: 'group' }, [searching ? el('h2', { textContent: label }) : null, ul]);
     group.dataset.category = key;
     els.list.append(group);
   }
@@ -242,6 +298,7 @@ els.itemForm.addEventListener('submit', async (e) => {
       ? await api(`/api/items/${id}`, { method: 'PATCH', body })
       : await api('/api/items', { method: 'POST', body: { ...body, barcode } });
     upsertLocal(item);
+    if (!state.query) setShelf(item.category); // show the shelf the item now lives on
     render();
     els.itemDialog.close();
     toast(id ? 'Saved' : `Added ${item.name}`);
@@ -283,7 +340,7 @@ els.itemDialog.addEventListener('close', () => {
   els.itemDelete.textContent = 'Delete';
 });
 
-els.addBtn.addEventListener('click', () => openItemDialog({ title: 'Add item' }));
+els.addBtn.addEventListener('click', () => openItemDialog({ title: 'Add item', category: state.shelf }));
 
 // ---------- Known item dialog (scanned something already in the pantry) ----------
 
@@ -342,6 +399,7 @@ async function handleBarcode(barcode) {
     const result = await api(`/api/lookup/${encodeURIComponent(barcode)}`);
     els.toast.hidden = true;
     if (result.source === 'pantry') {
+      if (!state.query) setShelf(result.item.category);
       upsertLocal(result.item);
       render();
       openKnown(result.item);

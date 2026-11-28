@@ -139,6 +139,58 @@ input::placeholder { color: var(--muted); opacity: 0.85; }
 .chip[aria-pressed="true"] { background: var(--mustard); color: #2a170c; }
 .chip:active { transform: translate(2px, 2px); box-shadow: none; }
 
+/* Shelf tabs: folder tabs across the top of the list, one shelf shown at a time */
+.shelves {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 4px;
+  margin: 0 -4px;
+}
+.shelves::-webkit-scrollbar { display: none; }
+.shelf {
+  --cat: var(--orange);
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin-top: 8px;
+  padding: 5px 8px 4px;
+  border: 2px solid var(--border);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: color-mix(in srgb, var(--cat) 22%, var(--surface));
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.shelf[data-category="pantry"] { --cat: var(--mustard); }
+.shelf[data-category="fridge"] { --cat: var(--teal); }
+.shelf[data-category="freezer"] { --cat: var(--sky); }
+.shelf[data-category="spices"] { --cat: var(--tomato); }
+.shelf[data-category="other"] { --cat: var(--avocado); }
+.shelf-count { font-size: 0.72rem; font-weight: 700; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.shelf[aria-selected="true"] {
+  margin-top: 0;
+  padding-top: 9px;
+  padding-bottom: 6px;
+  background: var(--cat);
+  color: #2a170c;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 0.95rem;
+}
+.shelf[aria-selected="true"][data-category="fridge"],
+.shelf[aria-selected="true"][data-category="spices"] { color: #fffaf0; }
+.shelf[aria-selected="true"] .shelf-count { font-family: "Nunito", system-ui, sans-serif; font-weight: 800; }
+/* Under the tabs, the shelf's card sits flush with no top-left rounding */
+.shelf-panel:not([data-category=""]) .group:first-child ul { border-top-left-radius: 0; border-top-right-radius: 0; }
+.shelves.searching { margin-bottom: 14px; }
+
 /* Category groups: each shelf gets its own color */
 .group { margin-bottom: 22px; --cat: var(--orange); }
 .group[data-category="pantry"] { --cat: var(--mustard); }
