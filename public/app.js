@@ -120,7 +120,9 @@ function render() {
 
       ul.append(el('li', { className: `item ${item.inStock ? 'have' : 'need'}` }, [nameBtn, stepper]));
     }
-    els.list.append(el('section', { className: 'group' }, [el('h2', { textContent: label }), ul]));
+    const group = el('section', { className: 'group' }, [el('h2', { textContent: label }), ul]);
+    group.dataset.category = key;
+    els.list.append(group);
   }
 }
 
